@@ -87,6 +87,13 @@ I still see `2016-05-13 10:26:23,441 [ZAP-BootstrapGUI] ERROR AddOnLoaderUtils -
 
 The md5's of the jars are the same. OK, I'm missing something.
 
+Hmm, I wonder if the shading is including the ZAP jar, which will come from a different class loader?
+
+OK, the shaded jar contained the ZAP jar, which is redundant and probably screwing up things. I set the dependency scope to `provided` for the ZAP jar and verified the shaded version doesn't contain it anymore (which it did).
+
+**THIS WORKS**  So yeah, don't derp and include jars that will be on ZAP's class path within the shaded jar :)
+
+
 [mineclipse]: http://wiki.eclipse.org/FAQ_What_is_the_minimal_Eclipse_configuration%3F
 [somin1]: http://stackoverflow.com/questions/12827104/executing-headless-eclipse-in-command-line
 [soosgi]: http://stackoverflow.com/questions/4673406/programatically-start-osgi-equinox
