@@ -36,6 +36,8 @@ And [shaded][mvnshade] the jar. Hmm, ZAP prints this out in the log:
 2016-05-13 08:30:04,852 [ZAP-BootstrapGUI] ERROR AddOnLoaderUtils - Declared "extension" is not of type "org.parosproxy.paros.extension.Extension": us.passki.tutorial.zap.TutorialExtension
 ```
 
+### Digression into Classloader Issues
+
 WTF? `TutorialExtension` is already extending `o.p.p.e.ExtensionAdaptor`, which implements `o.p.p.e.Extension`. OK, gonna implement that interface directly...
 
 Nope.
@@ -93,6 +95,58 @@ OK, the shaded jar contained the ZAP jar, which is redundant and probably screwi
 
 **THIS WORKS**  So yeah, don't derp and include jars that will be on ZAP's class path within the shaded jar :)
 
+### Hurdle 2
+
+After properly shading the jar, I see this:
+
+```
+17747 [ZAP-BootstrapGUI] ERROR org.parosproxy.paros.extension.ExtensionLoader  - 
+java.util.NoSuchElementException
+	at java.util.ServiceLoader$LazyIterator.next(ServiceLoader.java:357)
+	at java.util.ServiceLoader$1.next(ServiceLoader.java:445)
+	at us.passki.tutorial.zap.TutorialExtension.init(TutorialExtension.java:34)
+	at org.parosproxy.paros.extension.ExtensionLoader.initAllExtension(ExtensionLoader.java:1037)
+	at org.parosproxy.paros.extension.ExtensionLoader.startLifeCycle(ExtensionLoader.java:528)
+	at org.parosproxy.paros.control.AbstractControl.loadExtension(AbstractControl.java:57)
+	at org.parosproxy.paros.control.Control.init(Control.java:114)
+	at org.parosproxy.paros.control.Control.initSingletonWithView(Control.java:286)
+	at org.zaproxy.zap.GuiBootstrap.initControlAndPostViewInit(GuiBootstrap.java:200)
+	at org.zaproxy.zap.GuiBootstrap.access$1(GuiBootstrap.java:199)
+	at org.zaproxy.zap.GuiBootstrap$2.run(GuiBootstrap.java:144)
+	at java.lang.Thread.run(Thread.java:745)
+```
+
+I'm guessing ZAP's class loader can't find the shaded class. This seems correct when stepping through via a debugger: `org.zaproxy.zap.control.AddOnClassLoader` is the class loader and yeah, it can't find it.
+
+Hmm, that doesn't seem correct...
+
+```java
+private FrameworkFactory getFrameworkFactory() {
+	FrameworkFactory frameworkFactory;
+	// http://stackoverflow.com/a/1983870
+	URL location = getClass().getProtectionDomain().getCodeSource().getLocation();
+	// http://stackoverflow.com/a/60775
+	URLClassLoader shadedLoader = new URLClassLoader(new URL[] { location }, getClass().getClassLoader());
+	frameworkFactory = ServiceLoader.load(FrameworkFactory.class, shadedLoader).iterator().next();
+	return frameworkFactory;
+}
+```
+
+Still causes an exception. The `ServiceLoader` needs a hint in the `META-INF/services` directory. Looking at the shaded jar, there's no such directory. So let's see if it's in the original Equinox jar...
+
+```
+jar -tf ~/.m2/repository/org/eclipse/equinox/osgi/3.1.1/osgi-3.1.1.jar META-INF
+META-INF/
+META-INF/MANIFEST.MF
+```
+
+Not inspiring...
+
+Oh, foo. It seems the Equinox dependencies in Central are stale and not up to date... I'm guessing I'll need to use Tycho at this point...
+
+## Digression: Tycho
+
+XXX
 
 [mineclipse]: http://wiki.eclipse.org/FAQ_What_is_the_minimal_Eclipse_configuration%3F
 [somin1]: http://stackoverflow.com/questions/12827104/executing-headless-eclipse-in-command-line
