@@ -142,11 +142,93 @@ META-INF/MANIFEST.MF
 
 Not inspiring...
 
-Oh, foo. It seems the Equinox dependencies in Central are stale and not up to date... I'm guessing I'll need to use Tycho at this point...
+Oh, foo. It seems the Equinox dependencies in Central are stale and not up to date... I'm guessing I'll need to use Tycho at this point... But not for this proof of concept! :D
 
-## Digression: Tycho
+Adjusting the dependency to use Equinox 3.8 (org.eclipse:org.eclipse.osgi:3.8.0.v20120529-1548) offers an implementation that defines a service in META-INF, whoop! I had to update the methods a bit:
 
-XXX
+```java
+@Override
+public void init() {
+
+  FrameworkFactory frameworkFactory = getFrameworkFactory();
+  if (frameworkFactory != null) {
+    Map<String, String> config = new HashMap<String, String>();
+    // TODO: add some config properties
+    Framework framework = frameworkFactory.newFramework(config);
+    try {
+      System.out.println("Starting OSGi...");
+      framework.start();
+    } catch (BundleException e) {
+      // TODO Auto-generated catch block
+      e.printStackTrace();
+    }
+  } else {
+    // TODO log
+  }
+}
+
+private FrameworkFactory getFrameworkFactory() {
+  FrameworkFactory frameworkFactory = null;
+  // http://stackoverflow.com/a/1983870
+  URL location = getClass().getProtectionDomain().getCodeSource().getLocation();
+  // http://stackoverflow.com/a/60775
+  URLClassLoader shadedLoader = new URLClassLoader(new URL[] { location }, getClass().getClassLoader());
+  try {
+    Iterator<FrameworkFactory> iter = ServiceLoader.load(FrameworkFactory.class, shadedLoader).iterator();
+    if (iter.hasNext())
+      frameworkFactory = iter.next();
+  } catch (Exception ex) {
+    // ZAP throws an exception if no implementation is found
+    // via org.parosproxy.paros.extension.ExtensionLoader
+  }
+  return frameworkFactory;
+}
+```
+
+And updated the shade configuration in `pom.xml`:
+
+```xml
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-shade-plugin</artifactId>
+  <version>2.4.3</version>
+  <executions>
+    <execution>
+      <phase>package</phase>
+      <goals>
+        <goal>shade</goal>
+      </goals>
+      <!--  http://stackoverflow.com/a/6743609  -->
+      <configuration>
+        <filters>
+          <filter>
+            <artifact>*:*</artifact>
+            <excludes>
+              <exclude>META-INF/*.SF</exclude>
+              <exclude>META-INF/*.DSA</exclude>
+              <exclude>META-INF/*.RSA</exclude>
+            </excludes>
+          </filter>
+        </filters>
+      </configuration>
+    </execution>
+  </executions>
+</plugin>
+```
+
+Works!
+
+```
+5441 [ZAP-BootstrapGUI] INFO org.parosproxy.paros.extension.filter.FilterFactory  - loaded filter Send ZAP session request ID
+Starting OSGi...
+286354 [ZAP-BootstrapGUI] INFO org.parosproxy.paros.extension.ExtensionLoader  - Initializing Allows ZAP to check for updates
+...
+288918 [ZAP-BootstrapGUI] INFO org.parosproxy.paros.extension.ExtensionLoader  - Initializing us.passki.tutorial.zap.TutorialExtension
+1857059 [AWT-EventQueue-0] INFO org.parosproxy.paros.control.Control  - New Session
+
+```
+
+So we got a ZAP extension loading an OSGi runtime. Not a big deal, but I stumbled a lot getting there :)
 
 [mineclipse]: http://wiki.eclipse.org/FAQ_What_is_the_minimal_Eclipse_configuration%3F
 [somin1]: http://stackoverflow.com/questions/12827104/executing-headless-eclipse-in-command-line
@@ -154,3 +236,4 @@ XXX
 [zapsetup]: https://github.com/jonpasski/zap-tutorial/wiki#setup
 [embedosgi]: http://njbartlett.name/2011/07/03/embedding-osgi.html
 [mvnshade]: https://maven.apache.org/plugins/maven-shade-plugin/
+[p2readme]: https://github.com/reficio/p2-maven-plugin 
