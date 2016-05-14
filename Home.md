@@ -230,6 +230,21 @@ Starting OSGi...
 
 So we got a ZAP extension loading an OSGi runtime. Not a big deal, but I stumbled a lot getting there :)
 
+## Baby Step 2: Create Plug-in That Bundles Equinox
+
+Equinox 3.8 was released 4 years ago :-/  The newest version is 3.10. However, that's not available in Maven it seems. It is available in Eclipse's p2 repository.
+
+And this is where Jon gets sad. AFAIK, the only maven plugin that **consumes** p2 sites is Tycho. Additionally, regardless of Equinox or not, I'll eventually need other dependencies like Platform, EMF, EMFStore, which are presumably only in p2. So at least for those, I'll need to create a Tycho `eclipse-plugin` that bundles all those together into a jar. That jar can be shaded with the ZAP extension no problem (and be made available to Maven central if I care to, or packaged in a local repo).
+
+How I see the current steps:
+
+* Create a Tycho plugin that requires `org.eclipse.osgi`
+* Create a Tycho plugin that contains the other p2 dependencies (i.e. EMF and friends)
+* Shade the above two plugins into the extension (and removing the `org.eclipse.osgi` dependency)
+* And test!
+
+So in this step we'll create a Tycho plugin that **only** includes Equinox. The idea is maybe, just maybe, another OSGi runtime could be used instead of Equinox. (EMF should via bug [328227][bz328227]; EMFStore shouldn't care about its OSGi container.) So this plugin technically could be swapped of for whatever reason (maybe an R5 or R6 runtime...)
+
 [mineclipse]: http://wiki.eclipse.org/FAQ_What_is_the_minimal_Eclipse_configuration%3F
 [somin1]: http://stackoverflow.com/questions/12827104/executing-headless-eclipse-in-command-line
 [soosgi]: http://stackoverflow.com/questions/4673406/programatically-start-osgi-equinox
@@ -237,3 +252,4 @@ So we got a ZAP extension loading an OSGi runtime. Not a big deal, but I stumble
 [embedosgi]: http://njbartlett.name/2011/07/03/embedding-osgi.html
 [mvnshade]: https://maven.apache.org/plugins/maven-shade-plugin/
 [p2readme]: https://github.com/reficio/p2-maven-plugin 
+[bz328227]: https://bugs.eclipse.org/bugs/show_bug.cgi?id=328227
