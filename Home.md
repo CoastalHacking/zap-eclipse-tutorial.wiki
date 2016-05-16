@@ -245,6 +245,25 @@ How I see the current steps:
 
 So in this step we'll create a Tycho plugin that **only** includes Equinox. The idea is maybe, just maybe, another OSGi runtime could be used instead of Equinox. (EMF should via bug [328227][bz328227]; EMFStore shouldn't care about its OSGi container.) So this plugin technically could be swapped of for whatever reason (maybe an R5 or R6 runtime...)
 
+This tycho-users [forum post][tushaded] I think hits on what I want to do. The follow-up post mentions using Apache Felix's maven-bundle-plugin `<Embed-Dependency>` directive and points to a git repo for the plugin. The plugin [documentation][mbpembed] seems decent enough. Tycho has documentation on ["pom first"][tychofirst] that shows how to integrate both plugins: the Tycho one depending on the Felix one. This is kinda backwards from what I want (but totally makes sense from how I understand what Felix is trying to accomplish). They're bundling the Maven dependencies for the Tycho plugin.
+
+This [SO post][somvndep] seems to scratch my itch directly. Another approach possibly [here][emfp2]. Going with the former since this seems the most straightforward and simplest, at least to me :)
+
+(Note: Tycho at 0.25 and beyond requires Java 1.8 to compile; ZAP uses Java 1.7. So some settings need to be tweaked...)
+
+Following the SO post's instruction on creating the fat bundle works. However, the shaded ZAP extension jar, which has a dependency on the fat OSGi bundle, only shows `META-INF/maven/us.coastalhacking/us.coastalhacking.semiotics.extensions.proxies.osgi/pom.properties` being included. This is because the repackaged jar doesn't overwrite the un-repackaged jar. So on the ZAP plugin I have to specify the classier `repackaged`, which is the `id` specified in the maven assembly doc. Schweet! This works:
+
+```
+jar tf extensions/zap/target/semiotics-alpha-1.zap.jar org/eclipse | wc -l
+     537
+```
+
+That is one fat jar... Now let's see if this works :)
+
+... and it does! (local testing via Eclipse debug).
+
+### 
+
 [mineclipse]: http://wiki.eclipse.org/FAQ_What_is_the_minimal_Eclipse_configuration%3F
 [somin1]: http://stackoverflow.com/questions/12827104/executing-headless-eclipse-in-command-line
 [soosgi]: http://stackoverflow.com/questions/4673406/programatically-start-osgi-equinox
@@ -253,3 +272,8 @@ So in this step we'll create a Tycho plugin that **only** includes Equinox. The 
 [mvnshade]: https://maven.apache.org/plugins/maven-shade-plugin/
 [p2readme]: https://github.com/reficio/p2-maven-plugin 
 [bz328227]: https://bugs.eclipse.org/bugs/show_bug.cgi?id=328227
+[tushaded]: https://dev.eclipse.org/mhonarc/lists/tycho-user/msg05976.html
+[mbpembed]: http://felix.apache.org/documentation/subprojects/apache-felix-maven-bundle-plugin-bnd.html#embedding-dependencies
+[tychofirst]: https://wiki.eclipse.org/Tycho/How_Tos/Dependency_on_pom-first_artifacts
+[somvndep]: http://stackoverflow.com/a/6710870
+[emfp2]: http://thomaskratz.blogspot.de/2013/04/consuming-emf-bundles-from-p2-with.html
